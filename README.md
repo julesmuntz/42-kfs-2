@@ -1,3 +1,21 @@
+The bible: http://wiki.osdev.org/Expanded_Main_Page
+Multiboot GRUB doc: https://www.gnu.org/software/grub/manual/multiboot/multiboot.html
+
+Guides:
+https://intermezzos.github.io/book/first-edition/multiboot-headers.html
+
+
+-- The i386 (x86) architecture is mandatory --
+
+10 MB limit for the kernel image.
+
+OBJECTIVES:
+• A kernel you can boot via GRUB
+• An ASM bootable base
+• A basic kernel library, with basics functions and types
+• Some basic code to print some stuff on the screen
+• A basic "Hello world" kernel
+
 TODO:
 • Install GRUB on an virtual image
 
@@ -18,3 +36,39 @@ or basic functions (strlen, strcmp, ...)
 • Display "42" on the screen.
 
 For the link part, you must create a linker file with the GNU linker (ld).
+
+
+MAKEFILE:
+- Flags:
+In order to boot your kernel without any dependencies, you must compile your code with
+the following flags (Adapt the flags for your language, those ones are a C++ example):
+• -fno-builtin
+• -fno-exception
+• -fno-stack-protector
+• -fno-rtti
+• -nostdlib
+• -nodefaultlibs
+Pay attention to -nodefaultlibs and -nostdlib. Your Kernel will be compiled on a
+host system, yes, but cannot be linked to any existing library on that host, otherwise it
+will not be executed.
+
+- Linker:
+You cannot use an existing linker in order to link your kernel. As written above, your
+kernel will not boot. So, you must create a linker for your kernel.
+Be carefull, you CAN use the ’ld’ binary available on your host, but you CANNOT use the
+.ld file of your host.
+
+- Instructions:
+Your makefile must compile all your source files with the right flags and the right com-
+piler.
+Keep in mind that your kernel will use at least two different languages (ASM and
+whatever-you-choose), so make (<- joke) your Makefile’s rules correctly.
+After compilation, all the objects must be linked together in order to create the final
+Kernel binary (Cf. Linker part).
+
+BONUS:
+• Add scroll and cursor support to your I/O interface.
+• Add colors support to your I/O interface.
+• Add helpers like printf / printk in order to print information / debug easily.
+• Handle keyboard entries and print them.
+• Handle different screens, and keyboard shortcuts to switch easily between then.
