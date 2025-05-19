@@ -1,9 +1,11 @@
 The bible: http://wiki.osdev.org/Expanded_Main_Page
-Multiboot GRUB doc: https://www.gnu.org/software/grub/manual/multiboot/multiboot.html
+Multiboot2 GRUB doc: https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html
 
 Guides:
 https://intermezzos.github.io/book/first-edition/multiboot-headers.html
 
+Subject:
+https://cdn.intra.42.fr/pdf/pdf/66157/en.subject.pdf
 
 -- The i386 (x86) architecture is mandatory --
 
