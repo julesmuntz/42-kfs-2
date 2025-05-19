@@ -1,17 +1,8 @@
+bits 32
 section .multiboot_header
-header_start:
-    dd 0xE85250D6                                                   ; magic number, dd is for 'double word'
-    dd 0                                                            ; protected mode code
-    dd header_end - header_start                                    ; length
-    dd 0x100000000 - (0xE85250D6 + 0 + (header_end - header_start)) ; checksum
-    ; magic + flags + length + checksum
-    ; = 0x1BADB002 + 0 + length + (0x100000000 - (0x1BADB002 + 0 + length))
-    ; = 0x100000000
-    ; 0x100000000 % 2^32 = 0
-    dw 0                                                            ; type
-    dw 0                                                            ; flags
-    dd 8                                                            ; size
-header_end:
+    dd 0x1BADB002                                                    ; magic number, dd is for 'double word'
+    dd 0x0                                                           ; protected mode code
+    dd - (0x1BADB002 + 0x0)                                          ; Checksum
 
 
 ;Offset	Type	Field Name	Note
