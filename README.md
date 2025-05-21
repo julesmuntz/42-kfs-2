@@ -1,4 +1,5 @@
 The bible: http://wiki.osdev.org/Expanded_Main_Page
+Cross-compiler: http://wiki.osdev.org/GCC_Cross-Compiler
 Multiboot GRUB doc:  https://www.gnu.org/software/grub/manual/multiboot/multiboot.html
 Multiboot2 GRUB doc: https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html
 
