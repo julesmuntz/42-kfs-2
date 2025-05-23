@@ -18,7 +18,7 @@ LD_SCRIPT = linker.ld
 all: $(OUT_FILE)
 
 $(OUT_FILE): $(BOOT_OBJ)
-	ld -n -T $(LD_SCRIPT) -o $(OUTFILE) $(BOOT_OBJ)
+	ld -n -nostdlib -static -T $(LD_SCRIPT) -o $(OUTFILE) $(BOOT_OBJ)
 	cp $< $@ 
 
 $(OUT_DIR)/%.o: src/%.asm
