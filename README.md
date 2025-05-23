@@ -2,6 +2,7 @@ The bible: http://wiki.osdev.org/Expanded_Main_Page
 Cross-compiler: http://wiki.osdev.org/GCC_Cross-Compiler
 Multiboot GRUB doc:  https://www.gnu.org/software/grub/manual/multiboot/multiboot.html
 Multiboot2 GRUB doc: https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html
+Linker scripts doc: http://www.math.utah.edu/docs/info/ld_3.html#SEC4
 
 Guides:
 https://intermezzos.github.io/book/first-edition/multiboot-headers.html
