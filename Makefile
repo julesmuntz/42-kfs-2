@@ -46,6 +46,7 @@ clean:
 	rm -rf $(BOOT_OBJ)
 
 fclean: clean
+	rm -rf $(GRUB_OUT_DIR)
 	rm -rf $(OUT_FILE)
 	rm -rf $(ISO_NAME)
 
