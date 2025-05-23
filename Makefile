@@ -1,5 +1,13 @@
 NAME = kernel.bin
 
+ISO_NAME = os.iso
+
+ISO_OUT_DIR = isofiles
+
+GRUB_CONF = grub.cfg
+
+GRUB_OUT_DIR = isofiles/boot/grub
+
 OUT_DIR = isofiles/boot
 
 OUT_FILE = $(OUT_DIR)/$(NAME)
@@ -15,7 +23,7 @@ NASM_FLAGS = -f elf64
 
 LD_SCRIPT = linker.ld
 
-all: $(OUT_FILE)
+all: $(OUT_FILE) iso
 
 $(OUT_FILE): $(BOOT_OBJ)
 	ld -n -nostdlib -static -T $(LD_SCRIPT) -o $(OUTFILE) $(BOOT_OBJ)
@@ -24,6 +32,13 @@ $(OUT_FILE): $(BOOT_OBJ)
 $(OUT_DIR)/%.o: src/%.asm
 	@mkdir -p $(dir $@)
 	$(NASM) $(NASM_FLAGS) $< -o $@
+
+iso: $(ISO_NAME)
+
+$(ISO_NAME):
+	mkdir -p $(GRUB_OUT_DIR)
+	cp $(GRUB_CONF) $(GRUB_OUT_DIR)
+	grub-mkrescue -o $(ISO_NAME) $(ISO_OUT_DIR)
 
 clean:
 	rm -rf $(BOOT_OBJ)
