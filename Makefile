@@ -28,12 +28,9 @@ $(OUT_DIR)/%.o: src/%.asm
 clean:
 	rm -rf $(BOOT_OBJ)
 
-fclean:
-	clean
+fclean: clean
 	rm -rf $(OUT_FILE)
 
-re:
-	fclean
-	all
+re: fclean all
 
 .PHONY: all clean fclean re
