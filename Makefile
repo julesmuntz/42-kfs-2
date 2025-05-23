@@ -40,11 +40,15 @@ $(ISO_NAME):
 	cp $(GRUB_CONF) $(GRUB_OUT_DIR)
 	grub-mkrescue -o $(ISO_NAME) $(ISO_OUT_DIR)
 
+boot: $(ISO_NAME)
+	qemu-system-x86_64 -cdrom os.iso
+
 clean:
 	rm -rf $(BOOT_OBJ)
 
 fclean: clean
 	rm -rf $(OUT_FILE)
+	rm -rf $(ISO_NAME)
 
 re: fclean all
 
