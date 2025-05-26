@@ -1,6 +1,6 @@
-NAME = kernel.bin
+NAME = kfs.bin
 
-ISO_NAME = os.iso
+ISO_NAME = kfs.iso
 
 ISO_OUT_DIR = isofiles
 

@@ -11,6 +11,7 @@ struc Idt32
     .offset_2           resw 1
 endstruc
 
+idt_entry resb Idt32_size
 
 section .text
 
