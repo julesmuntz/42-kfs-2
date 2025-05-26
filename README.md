@@ -1,11 +1,20 @@
 The bible: http://wiki.osdev.org/Expanded_Main_Page
 Cross-compiler: http://wiki.osdev.org/GCC_Cross-Compiler
-Multiboot GRUB doc:  https://www.gnu.org/software/grub/manual/multiboot/multiboot.html
+Multiboot GRUB doc: https://www.gnu.org/software/grub/manual/multiboot/multiboot.html
 Multiboot2 GRUB doc: https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html
 Linker scripts doc: http://www.math.utah.edu/docs/info/ld_3.html#SEC4
 
 Guides:
 https://intermezzos.github.io/book/first-edition/multiboot-headers.html
+
+Steps to handle interrupts: http://wiki.osdev.org/Interrupts#So_how_do_I_program_this_stuff?
+    - Make space for the interrupt descriptor table
+    - Tell the CPU where that space is (see GDT Tutorial: lidt works the very same way as lgdt)
+    - Tell the PIC that you no longer want to use the BIOS defaults (see Programming the PIC chips)
+    - Write a couple of ISR handlers (see Interrupt Service Routines) for both IRQs and exceptions
+    - Put the addresses of the ISR handlers in the appropriate descriptors (in Interrupt Descriptor Table)
+    - Enable all supported interrupts in the IRQ mask (of the PIC)
+
 
 Subject:
 https://cdn.intra.42.fr/pdf/pdf/66157/en.subject.pdf
