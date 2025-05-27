@@ -40,7 +40,7 @@ $(ISO_NAME):
 	grub-mkrescue -o $(ISO_NAME) $(ISO_OUT_DIR)
 
 boot: $(ISO_NAME)
-	qemu-system-x86_64 -cdrom os.iso
+	qemu-system-x86_64 -cdrom $(ISO_NAME)
 
 clean:
 	rm -rf $(BOOT_OBJ)
