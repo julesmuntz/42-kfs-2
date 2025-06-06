@@ -1,14 +1,27 @@
-ENTRY(start)
+ENTRY(_start)
 
 SECTIONS {
     . = 1M;
 
     .boot :
     {
-        *(.multiboot_header)
+        KEEP(*(.multiboot_header*))
     }
-    .text :
+    .text ALIGN(4K) :
     {
-        *(.text)
+        *(.text*)
+    }
+    .rodata ALIGN(4K) :
+    {
+        *(.rodata*)
+    }
+    .data ALIGN(4K) :
+    {
+        *(.data*)
+    }
+    .bss ALIGN(4K) (NOLOAD) :
+    {
+        *(.bss*)
+        *(COMMON)
     }
 }

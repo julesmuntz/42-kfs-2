@@ -19,18 +19,35 @@ BOOT_OBJ = $(patsubst src/%.asm,$(OUT_DIR)/%.o,$(BOOT_SRC))
 
 NASM = nasm
 
-NASM_FLAGS = -f elf64
+NASM_FLAGS = -f elf
+
+C_SRC = src/kernel.c
+
+C_OBJ = $(patsubst src/%.c,$(OUT_DIR)/%.o,$(C_SRC))
+
+CC = i386-elf-gcc
+
+C_FLAGS = -Wall -Wextra -g3 -iwithprefix include -ffreestanding -fno-pic -m32 -nostdlib -nostdinc -fno-stack-protector -c
+
+LD = ld
 
 LD_SCRIPT = linker.ld
 
+LD_FLAGS = -n -nostdlib -static -m elf_i386 -T
+
 all: $(OUT_FILE) iso
 
-$(OUT_FILE): $(BOOT_OBJ)
-	ld -n -nostdlib -static -T $(LD_SCRIPT) -o $(OUT_FILE) $(BOOT_OBJ)
+$(OUT_FILE): $(BOOT_OBJ) $(C_OBJ)
+	$(LD) $(LD_FLAGS) $(LD_SCRIPT) -o $(OUT_FILE) $(BOOT_OBJ) $(C_OBJ)
 
 $(OUT_DIR)/%.o: src/%.asm
 	@mkdir -p $(dir $@)
 	$(NASM) $(NASM_FLAGS) $< -o $@
+
+$(OUT_DIR)/%.o: src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(C_FLAGS) $< -o $@
+
 
 iso: $(ISO_NAME)
 
@@ -40,10 +57,15 @@ $(ISO_NAME):
 	grub-mkrescue -o $(ISO_NAME) $(ISO_OUT_DIR)
 
 boot: $(ISO_NAME)
-	qemu-system-x86_64 -cdrom $(ISO_NAME)
+	qemu-system-i386 -cdrom $(ISO_NAME)
+
+debug: $(ISO_NAME)
+	qemu-system-i386 -cdrom $(ISO_NAME) -s -S &
+
 
 clean:
 	rm -rf $(BOOT_OBJ)
+	rm -rf $(C_OBJ)
 
 fclean: clean
 	rm -rf $(GRUB_OUT_DIR)
@@ -52,4 +74,4 @@ fclean: clean
 
 re: fclean all
 
-.PHONY: all clean fclean re iso boot
+.PHONY: all clean fclean re iso boot debug
