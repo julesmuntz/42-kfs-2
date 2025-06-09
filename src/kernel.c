@@ -1,4 +1,4 @@
-#include <stdint.h>
+#include "lib/lib.h"
 
 //PIC definition
 #define PIC1		    0x20		/* IO base address for master PIC */

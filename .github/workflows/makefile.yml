@@ -12,6 +12,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
 
+      - name: Cache cross-compiler
+        id: cache-cross-compiler
+        uses: actions/cache@v3
+        with:
+          path: ~/opt/cross
+          key: ${{ runner.os }}-cross-compiler-v1
+
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -21,7 +28,24 @@ jobs:
             grub-common \
             xorriso \
             mtools \
-            qemu-system-x86
+            qemu-system-x86 \
+            curl \
+            build-essential \
+            bison \
+            flex \
+            libgmp3-dev \
+            libmpc-dev \
+            libmpfr-dev \
+            texinfo
+
+      - name: Install i386-elf-gcc cross-compiler
+        if: steps.cache-cross-compiler.outputs.cache-hit != 'true'
+        run: |
+          chmod +x gcc_install_script.sh
+          ./gcc_install_script.sh
+
+      - name: Add cross-compiler to PATH
+        run: echo "$HOME/opt/cross/bin" >> $GITHUB_PATH
 
       - name: Build the OS image
         run: make

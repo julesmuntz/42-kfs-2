@@ -21,13 +21,22 @@ NASM = nasm
 
 NASM_FLAGS = -f elf
 
-C_SRC = src/kernel.c
+C_SRC = src/kernel.c \
+		src/lib/kfs_printf.c \
+		src/lib/kfs_str.c \
+		src/lib/kfs_mem.c \
+		src/lib/kfs_ctype.c \
+		src/lib/kfs_time.c
 
 C_OBJ = $(patsubst src/%.c,$(OUT_DIR)/%.o,$(C_SRC))
 
 CC = i386-elf-gcc
 
-C_FLAGS = -Wall -Wextra -g3 -iwithprefix include -ffreestanding -fno-pic -m32 -nostdlib -nostdinc -fno-stack-protector -c
+CPU_SPEED_RAW = $(shell awk -F': ' '/^cpu MHz/ {print $$2 * 1000; exit }' /proc/cpuinfo)
+
+CPU_SPEED = $(shell printf "%.0fUL" $(CPU_SPEED_RAW))
+
+C_FLAGS = -Wall -Wextra -g3 -DCPU_MHZ=$(CPU_SPEED) -iwithprefix include -ffreestanding -fno-pic -m32 -nostdlib -nostdinc -fno-stack-protector -c
 
 LD = ld
 

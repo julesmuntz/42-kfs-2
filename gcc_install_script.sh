@@ -41,7 +41,7 @@ download_and_extract "https://ftp.gnu.org/gnu/gcc/gcc-$GCC_VERSION/gcc-$GCC_VERS
 download_and_extract "https://ftp.gnu.org/gnu/gmp/gmp-$GMP_VERSION.tar.xz"
 download_and_extract "https://ftp.gnu.org/gnu/mpfr/mpfr-$MPFR_VERSION.tar.xz"
 download_and_extract "https://ftp.gnu.org/gnu/mpc/mpc-$MPC_VERSION.tar.gz"
-download_and_extract "http://isl.gforge.inria.fr/isl-$ISL_VERSION.tar.xz"
+download_and_extract "https://libisl.sourceforge.io/isl-$ISL_VERSION.tar.xz"
 
 # === LINK DEPENDENCIES INTO GCC TREE ===
 cd gcc-$GCC_VERSION
@@ -62,7 +62,7 @@ make install
 mkdir -p "$BUILD_DIR"
 cd "$BUILD_DIR"
 
-../../gcc-$GCC_VERSION/configure --target=$TARGET --prefix="$PREFIX" --disable-nls --enable-languages=c --without-headers
+../gcc-$GCC_VERSION/configure --target=$TARGET --prefix="$PREFIX" --disable-nls --enable-languages=c --without-headers
 make -j"$NUM_CORES" all-gcc
 make install-gcc
 make -j"$NUM_CORES" all-target-libgcc
