@@ -5,11 +5,13 @@ global  inb
 
 extern main
 extern interrupt_handler
+extern mouse_interrupt_handler
 extern default_interrupt_handler
 
 %define CODESEG     0x08
 %define DATASEG     0x10
 %define IRQ1_VECTOR 0x21
+%define IRQ12_VECTOR 0x2C
 
 section .data
 
@@ -73,6 +75,28 @@ isr_wrapper:
 
     cld     ;clear DF before function entry
     call    interrupt_handler
+    pop     gs
+    pop     fs
+    pop     es
+    pop     ds
+    popad
+    iret
+
+mouse_isr_wrapper:
+    pushad 
+    push    ds
+    push    es
+    push    fs
+    push    gs
+
+    mov     ax, DATASEG
+    mov     ds, ax
+    mov     es, ax
+    mov     fs, ax
+    mov     gs, ax
+
+    cld     ;clear DF before function entry
+    call    mouse_interrupt_handler
     pop     gs
     pop     fs
     pop     es
@@ -161,6 +185,20 @@ init_idt:
     mov         eax, isr_wrapper
     mov         edi, idt_entry
     mov         ecx, IRQ1_VECTOR
+    imul        ecx, Idt32_size
+    add         edi, ecx
+
+    mov     word [edi + Idt32.offset_1], ax
+    mov     word [edi + Idt32.selector], CODESEG
+    mov     byte [edi + Idt32.zero], 0
+    mov     byte [edi + Idt32.type_attribute], 0x8E
+    shr     eax, 16
+    mov     [edi + Idt32.offset_2], ax
+
+    ; Set up mouse interrupt handler
+    mov         eax, mouse_isr_wrapper
+    mov         edi, idt_entry
+    mov         ecx, IRQ12_VECTOR
     imul        ecx, Idt32_size
     add         edi, ecx
 

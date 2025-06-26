@@ -1,4 +1,5 @@
 #include "lib/lib.h"
+#include "mouse/mouse.h"
 
 //PIC definition
 #define PIC1		    0x20		/* IO base address for master PIC */
@@ -66,40 +67,58 @@ void    PIC_sendEOI(uint8_t irq) {
 #define VIDEO_MEMORY ((volatile uint16_t*) 0xB8000)
 #define VGA_WIDTH 80
 #define VGA_HEIGHT 25
+#define BUFFER_HEIGHT 200  // Support up to 200 lines in buffer
+#define DEFAULT_ATTR 0x07 // White text
 
 static uint16_t cursor_row = 0;
 static uint16_t cursor_col = 0;
+static uint16_t buffer_lines = 0;
+static uint16_t viewport_top = 0;
+static uint16_t text_buffer[BUFFER_HEIGHT][VGA_WIDTH];
 
-#define DEFAULT_ATTR 0x07 //White text
+static void	update_display(void)
+{
+	for (int row = 0; row < VGA_HEIGHT; row++)
+	{
+		int buffer_row = viewport_top + row;
+		if (buffer_row < buffer_lines)
+			kfs_memcpy((void *)&VIDEO_MEMORY[row * VGA_WIDTH],
+				text_buffer[buffer_row], sizeof(uint16_t) * VGA_WIDTH);
+	}
+}
 
-int kfs_write(char c) {
-    if (c == '\n') {
-        cursor_row++;
-        cursor_col = 0;
-        return 1;
-    }
-    uint16_t pos = cursor_row * VGA_WIDTH + cursor_col;
-    VIDEO_MEMORY[pos] = (DEFAULT_ATTR << 8) | c;
-    cursor_col++;
-    if (cursor_col >= VGA_WIDTH) {
-        cursor_col = 0;
-        cursor_row++;
-    }
-    if (cursor_row >= VGA_HEIGHT) {
-        for (int row = 1; row < VGA_HEIGHT; row++) {
-            for (int col = 0; col < VGA_WIDTH; col++) {
-                uint16_t prev_pos = (row - 1) * VGA_WIDTH + col;
-                pos = row * VGA_WIDTH + col;
-                VIDEO_MEMORY[prev_pos] = VIDEO_MEMORY[pos];
-            }
-        }
-        for (int col = 0; col < VGA_WIDTH; col++) {
-            pos = (VGA_HEIGHT - 1) * VGA_WIDTH + col;
-            VIDEO_MEMORY[pos] = (DEFAULT_ATTR << 8) | ' ';
-        }
-        cursor_row = VGA_HEIGHT - 1;
-    }
-    return 1;
+static void	shift_lines(void)
+{
+	kfs_memmove(text_buffer[0], text_buffer[1], sizeof(uint16_t) * VGA_WIDTH
+		* (BUFFER_HEIGHT - 1));
+	cursor_row = BUFFER_HEIGHT - 1;
+	buffer_lines = BUFFER_HEIGHT;
+	viewport_top = buffer_lines - VGA_HEIGHT;
+	kfs_memset(text_buffer[cursor_row], 0, sizeof(uint16_t) * VGA_WIDTH);
+}
+
+int	kfs_write(char c)
+{
+	if (cursor_row >= BUFFER_HEIGHT)
+		shift_lines();
+	if (c == '\n' || cursor_col >= VGA_WIDTH)
+	{
+		cursor_row++;
+		cursor_col = 0;
+		if (cursor_row < BUFFER_HEIGHT)
+			kfs_memset(text_buffer[cursor_row], 0, sizeof(uint16_t) * VGA_WIDTH);
+		else
+			shift_lines();
+	}
+	if (buffer_lines <= cursor_row)
+		buffer_lines = cursor_row + 1;
+	if (c != '\n')
+		text_buffer[cursor_row][cursor_col++] = (DEFAULT_ATTR << 8) | c;
+	if (buffer_lines > VGA_HEIGHT
+			&& viewport_top <= buffer_lines - VGA_HEIGHT - 1)
+		viewport_top = buffer_lines - VGA_HEIGHT;
+	update_display();
+	return (1);
 }
 
 static char scancode_to_ascii[128] = {
@@ -124,18 +143,29 @@ void default_interrupt_handler(void) {
     PIC_sendEOI(0);  // Acknowledge interrupt (but we don't know which one)
 }
 
+void scroll_up(void) {
+    if (viewport_top > 0) {
+        viewport_top--;
+        update_display();
+    }
+}
+
+void scroll_down(void) {
+    uint16_t max_viewport = (buffer_lines > VGA_HEIGHT) ? buffer_lines - VGA_HEIGHT : 0;
+    if (viewport_top < max_viewport) {
+        viewport_top++;
+        update_display();
+    }
+}
+
 void main () {
     PIC_remap();
-    // Unmask only IRQ1 (keyboard) - clear bit 1 (0xFD)
-    // Disable all interrupts first
-    outb(PIC1_DATA, 0xFF);
-    outb(PIC2_DATA, 0xFF);
+    init_mouse();
     
-    // Small delay
-    for (volatile int i = 0; i < 100000; i++);
-    
-    // Unmask only IRQ1 (keyboard) - clear bit 1 (0xFD = 11111101)
-    outb(PIC1_DATA, 0xFD);
+    // Unmask IRQ1 (keyboard) and IRQ12 (mouse) and IRQ2 (cascade)
+    // IRQ2 must be enabled for IRQ12 to work
+    outb(PIC1_DATA, 0xF9);  // 1111 1001 - Enable IRQ1 and IRQ2
+    outb(PIC2_DATA, 0xEF);  // 1110 1111 - Enable IRQ12
 
     // Small delay before enabling interrupts
     for (volatile int i = 0; i < 100000; i++);
