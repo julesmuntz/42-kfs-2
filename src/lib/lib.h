@@ -4,6 +4,9 @@
 # include <stdarg.h>
 # include <stddef.h>
 # include <stdint.h>
+# define FALSE 0
+# define TRUE 1
+
 
 int		kfs_printf(const char *format, ...);
 
