@@ -148,17 +148,14 @@ void    keyboard_interrupt_handler(void) {
 	}
 	if (scancode == 0x4B)
 	{
-		if (current_tty->cursor_row >= 0)
-		{
-			if (current_tty->cursor_col > 0)
-				current_tty->cursor_col--;
-			else if (current_tty->cursor_col == 0
-				&& current_tty->cursor_row > 0)
-			{
-				current_tty->cursor_row--;
-				current_tty->cursor_col = find_last_char_in_line(current_tty->cursor_row);
-			}
-		}
+        if (current_tty->cursor_col > 0)
+            current_tty->cursor_col--;
+        else if (current_tty->cursor_col == 0
+            && current_tty->cursor_row > 0)
+        {
+            current_tty->cursor_row--;
+            current_tty->cursor_col = find_last_char_in_line(current_tty->cursor_row);
+        }
 		update_display();
 	}
 	else if (scancode == 0x4D)
