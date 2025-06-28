@@ -64,7 +64,10 @@ iso: $(ISO_NAME)
 $(ISO_NAME):
 	mkdir -p $(GRUB_OUT_DIR)
 	cp $(GRUB_CONF) $(GRUB_OUT_DIR)
-	grub-mkrescue -o $(ISO_NAME) $(ISO_OUT_DIR)
+	grub-mkrescue --compress=xz -o $(ISO_NAME) $(ISO_OUT_DIR) \
+		--modules="multiboot normal"\
+		--locales=""\
+		--fonts=""
 
 boot: $(ISO_NAME)
 	qemu-system-i386 -cdrom $(ISO_NAME)
