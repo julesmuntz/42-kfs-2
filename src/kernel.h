@@ -43,7 +43,6 @@ static inline void io_wait(void) {
 # define BUFFER_HEIGHT 200  // Support up to 200 lines in buffer
 
 typedef struct t_tty {
-    //add color bound to each screen
     uint16_t video_buffer[25][80];
     uint16_t history_buffer[BUFFER_HEIGHT][VGA_WIDTH];
     uint16_t cursor_row;

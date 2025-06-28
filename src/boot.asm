@@ -1,17 +1,16 @@
 global  _start
-global  isr_wrapper ;Do we need to align to 4?
+global  isr_wrapper
 global  outb
 global  inb
 
 extern main
-extern interrupt_handler
+extern keyboard_interrupt_handler
 extern mouse_interrupt_handler
-extern default_interrupt_handler
 
-%define CODESEG     0x08
-%define DATASEG     0x10
-%define IRQ1_VECTOR 0x21
-%define IRQ12_VECTOR 0x2C
+%define CODESEG         0x08
+%define DATASEG         0x10
+%define IRQ1_VECTOR     0x21
+%define IRQ12_VECTOR    0x2C
 
 section .data
 
@@ -60,7 +59,7 @@ gdt_descriptor:
 
 section .text
 
-isr_wrapper:
+keyboard_isr_wrapper:
     pushad 
     push    ds
     push    es
@@ -74,7 +73,7 @@ isr_wrapper:
     mov     gs, ax
 
     cld     ;clear DF before function entry
-    call    interrupt_handler
+    call    keyboard_interrupt_handler
     pop     gs
     pop     fs
     pop     es
@@ -104,33 +103,10 @@ mouse_isr_wrapper:
     popad
     iret
 
-default_isr_wrapper:
-    pushad 
-    push    ds
-    push    es
-    push    fs
-    push    gs,
-
-    mov     ax, DATASEG
-    mov     ds, ax
-    mov     es, ax
-    mov     fs, ax
-    mov     gs, ax
-
-    cld     ;clear DF before function entry
-    call    interrupt_handler
-    pop     gs
-    pop     fs
-    pop     es
-    pop     ds
-    popad
-    iret
-
 bits 32
 _start:
     cli
     lgdt [gdt_descriptor]
-    ; Check if we're already in protected mode
     mov eax, cr0
     test eax, 1
     jnz already_in_protected_mode
@@ -152,7 +128,7 @@ setup_segments:
     mov     ss, ax
 
 
-    mov     esp, 0x90000         ; Set up a stack (e.g., top of free memory)
+    mov     esp, 0x90000     ; Set up a stack (e.g., top of free memory)
     and     esp, 0xFFFFFFF0  ; Align stack to 16 bytes
 
     mov     edi, idt_entry
@@ -160,7 +136,6 @@ setup_segments:
     xor     eax, eax
     rep     stosd
 
-    mov     eax, default_isr_wrapper
     mov     ebx, 256
 
 
@@ -172,28 +147,19 @@ init_idt:
     imul        ecx, Idt32_size
     add         edi, ecx
 
-    mov         [edi + Idt32.offset_1], ax
-    mov word    [edi + Idt32.selector], CODESEG
-    mov byte    [edi + Idt32.zero], 0
-    mov byte    [edi + Idt32.type_attribute], 0x8E
-    mov         edx, eax
-    shr         edx, 16
-    mov         [edi + Idt32.offset_2], dx
-    test        ebx, ebx
-    jnz         init_idt
-
-    mov         eax, isr_wrapper
+    ; Set up keyboard interrupt handler
+    mov         eax, keyboard_isr_wrapper
     mov         edi, idt_entry
     mov         ecx, IRQ1_VECTOR
     imul        ecx, Idt32_size
     add         edi, ecx
 
-    mov     word [edi + Idt32.offset_1], ax
-    mov     word [edi + Idt32.selector], CODESEG
-    mov     byte [edi + Idt32.zero], 0
-    mov     byte [edi + Idt32.type_attribute], 0x8E
-    shr     eax, 16
-    mov     [edi + Idt32.offset_2], ax
+    mov         word [edi + Idt32.offset_1], ax
+    mov         word [edi + Idt32.selector], CODESEG
+    mov         byte [edi + Idt32.zero], 0
+    mov         byte [edi + Idt32.type_attribute], 0x8E
+    shr         eax, 16
+    mov         [edi + Idt32.offset_2], ax
 
     ; Set up mouse interrupt handler
     mov         eax, mouse_isr_wrapper
@@ -202,36 +168,30 @@ init_idt:
     imul        ecx, Idt32_size
     add         edi, ecx
 
-    mov     word [edi + Idt32.offset_1], ax
-    mov     word [edi + Idt32.selector], CODESEG
-    mov     byte [edi + Idt32.zero], 0
-    mov     byte [edi + Idt32.type_attribute], 0x8E
-    shr     eax, 16
-    mov     [edi + Idt32.offset_2], ax
+    mov         word [edi + Idt32.offset_1], ax
+    mov         word [edi + Idt32.selector], CODESEG
+    mov         byte [edi + Idt32.zero], 0
+    mov         byte [edi + Idt32.type_attribute], 0x8E
+    shr         eax, 16
+    mov         [edi + Idt32.offset_2], ax
 
     lidt        [idt_descriptor]
-    call    main
-
-.hang:
-    hlt
-    jmp .hang
-
-; registers almost certainly wrong for arguments value passed from kernel.c
+    call        main
 
 outb:
-    push ebp
-    mov ebp, esp
-    mov dx, [ebp + 8]   ; port
-    mov al, [ebp + 12]  ; value
-    out dx, al
-    pop ebp
+    push    ebp
+    mov     ebp, esp
+    mov     dx, [ebp + 8]   ; port
+    mov     al, [ebp + 12]  ; value
+    out     dx, al
+    pop     ebp
     ret
 
 inb:
-    push ebp
-    mov ebp, esp
-    mov dx, [ebp + 8]   ; port
-    in al, dx
-    pop ebp
+    push    ebp
+    mov     ebp, esp
+    mov     dx, [ebp + 8]   ; port
+    in      al, dx
+    pop     ebp
     ret
 

@@ -5,7 +5,7 @@ set -e
 TARGET=i386-elf
 PREFIX="$HOME/opt/cross"
 PATH="$PREFIX/bin:$PATH"
-NUM_CORES=1  # safer default for low-RAM machines
+NUM_CORES=1  # For kfs droplet
 
 # === VERSIONS ===
 GCC_VERSION=10.2.0

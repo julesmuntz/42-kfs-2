@@ -30,7 +30,7 @@ void    PIC_sendEOI(uint8_t irq) {
     outb(PIC1_COMMAND, PIC_EOI);
 }
 
-static void    color_screen() {
+static void color_screen() {
     for (uint16_t y = 0; y < VGA_HEIGHT; y++) {
         for (uint16_t x = 0; x < VGA_WIDTH; x++) {
             current_tty->video_buffer[y][x] = (selected_color << 8); 
@@ -39,7 +39,7 @@ static void    color_screen() {
     kfs_memmove((void*)VIDEO_MEMORY, current_tty->video_buffer, sizeof(current_tty->video_buffer));
 }
 
-static void	update_display(void)
+static void update_display(void)
 {
 	int			buffer_row;
 	uint16_t	char_at_cursor;
@@ -75,7 +75,7 @@ static void	update_display(void)
 	}
 }
 
-static void    switch_tty(uint8_t selected_tty) {
+static void switch_tty(uint8_t selected_tty) {
     if (selected_tty > 9)
         return;
     uint16_t bytes = sizeof(current_tty->video_buffer);
@@ -87,7 +87,7 @@ static void    switch_tty(uint8_t selected_tty) {
     update_display();
 }
 
-static void	shift_lines(void)
+static void shift_lines(void)
 {
 	kfs_memmove(current_tty->history_buffer[0], current_tty->history_buffer[1], sizeof(uint16_t) * VGA_WIDTH
 		* (BUFFER_HEIGHT - 1));
@@ -99,7 +99,7 @@ static void	shift_lines(void)
 
 }
 
-int	kfs_write(char c)
+int kfs_write(char c)
 {
 	if (current_tty->cursor_row >= BUFFER_HEIGHT)
 		shift_lines();
@@ -133,14 +133,12 @@ static uint16_t	find_last_char_in_line(uint16_t row)
 	return (0);
 }
 
-void	interrupt_handler(void)
-{
-	uint8_t			scancode;
-	static int8_t	ctrl_key_pressed = FALSE;
+void    keyboard_interrupt_handler(void) {
+    uint8_t         scancode = inb(0x60);
+    static int8_t   ctrl_key_pressed = FALSE;
 	char			c;
 	uint16_t		last_char;
 
-	scancode = inb(0x60);
 	if (scancode & 0x80)
 	{
 		if (scancode == 0x9D)
@@ -193,14 +191,14 @@ void	interrupt_handler(void)
 	PIC_sendEOI(1);
 }
 
-void scroll_up(void) {
+void    scroll_up(void) {
     if (current_tty->viewport_top > 0) {
         current_tty->viewport_top--;
         update_display();
     }
 }
 
-void scroll_down(void) {
+void    scroll_down(void) {
     uint16_t max_viewport = (current_tty->buffer_lines > VGA_HEIGHT) ? current_tty->buffer_lines - VGA_HEIGHT : 0;
     if (current_tty->viewport_top < max_viewport) {
         current_tty->viewport_top++;
@@ -222,7 +220,7 @@ void    init_tty() {
     }
 }
 
-void main () {
+void    main () {
     current_tty = &tty_array[0];
     selected_color = colors_map[0];
     init_tty();
@@ -235,6 +233,6 @@ void main () {
     outb(PIC2_DATA, 0xEF);  // 1110 1111 - Enable IRQ12
     __asm__ __volatile__("sti");
 	update_display();
-    while (1)
-        __asm__ __volatile__("hlt");
+    while (1) {
+    }
 }
