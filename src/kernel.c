@@ -41,12 +41,37 @@ static void    color_screen() {
 
 static void	update_display(void)
 {
+	int			buffer_row;
+	uint16_t	char_at_cursor;
+	uint8_t		character;
+	uint8_t		attr;
+	uint8_t		new_attr;
+
 	for (int row = 0; row < VGA_HEIGHT; row++)
 	{
-		int buffer_row = current_tty->viewport_top + row;
+		buffer_row = current_tty->viewport_top + row;
 		if (buffer_row < current_tty->buffer_lines)
+		{
 			kfs_memcpy((void *)&VIDEO_MEMORY[row * VGA_WIDTH],
-				current_tty->history_buffer[buffer_row], sizeof(uint16_t) * VGA_WIDTH);
+				current_tty->history_buffer[buffer_row], sizeof(uint16_t)
+				* VGA_WIDTH);
+			if (buffer_row == current_tty->cursor_row
+				&& current_tty->cursor_col <= VGA_WIDTH)
+			{
+				char_at_cursor = VIDEO_MEMORY[row * VGA_WIDTH
+					+ current_tty->cursor_col];
+				character = char_at_cursor & 0xFF;
+				attr = (char_at_cursor >> 8) & 0xFF;
+				if (character == 0)
+				{
+					attr = selected_color;
+					character = ' ';
+				}
+				new_attr = ((attr & 0x0F) << 4) | ((attr & 0xF0) >> 4);
+				VIDEO_MEMORY[row * VGA_WIDTH
+					+ current_tty->cursor_col] = (new_attr << 8) | character;
+			}
+		}
 	}
 }
 
@@ -100,27 +125,72 @@ int	kfs_write(char c)
 	return (1);
 }
 
-void    interrupt_handler(void) {
-    uint8_t         scancode = inb(0x60);
-    static int8_t   ctrl_key_pressed = FALSE;
+static uint16_t	find_last_char_in_line(uint16_t row)
+{
+	for (int col = VGA_WIDTH - 1; col >= 0; col--)
+		if ((current_tty->history_buffer[row][col] & 0xFF) != 0)
+			return (col);
+	return (0);
+}
 
-    if (scancode & 0x80) {
-        if (scancode == 0x9D) {
-            ctrl_key_pressed = FALSE;
-        }
-        else if (ctrl_key_pressed == TRUE) {
-            switch_tty(scancode - 0x82);
-        }
-    } 
-    else if (scancode < 128) {
-        char c = scancode_to_ascii[scancode];
-        if (scancode == 0x1D) {
-            ctrl_key_pressed = TRUE;
-        }
-        else if (ctrl_key_pressed == FALSE && c)
-            kfs_write(c);
-    }
-    PIC_sendEOI(1);
+void	interrupt_handler(void)
+{
+	uint8_t			scancode;
+	static int8_t	ctrl_key_pressed = FALSE;
+	char			c;
+	uint16_t		last_char;
+
+	scancode = inb(0x60);
+	if (scancode & 0x80)
+	{
+		if (scancode == 0x9D)
+			ctrl_key_pressed = FALSE;
+		else if (ctrl_key_pressed == TRUE)
+			switch_tty(scancode - 0x82);
+	}
+	if (scancode == 0x4B)
+	{
+		if (current_tty->cursor_row >= 0)
+		{
+			if (current_tty->cursor_col > 0)
+				current_tty->cursor_col--;
+			else if (current_tty->cursor_col == 0
+				&& current_tty->cursor_row > 0)
+			{
+				current_tty->cursor_row--;
+				current_tty->cursor_col = find_last_char_in_line(current_tty->cursor_row);
+			}
+		}
+		update_display();
+	}
+	else if (scancode == 0x4D)
+	{
+		last_char = find_last_char_in_line(current_tty->cursor_row);
+		if (current_tty->cursor_col == last_char
+			&& current_tty->history_buffer[current_tty->cursor_row][current_tty->cursor_col] != 0)
+			current_tty->cursor_col++;
+		if (current_tty->cursor_col < last_char
+			&& current_tty->cursor_row < current_tty->buffer_lines)
+			current_tty->cursor_col++;
+		else if (current_tty->cursor_col >= last_char
+			&& current_tty->cursor_row < current_tty->buffer_lines - 1)
+		{
+			current_tty->cursor_col = 0;
+			current_tty->cursor_row++;
+		}
+		update_display();
+	}
+	else if (scancode < 128)
+	{
+		c = scancode_to_ascii[scancode];
+		if (scancode == 0x1D)
+		{
+			ctrl_key_pressed = TRUE;
+		}
+		else if (ctrl_key_pressed == FALSE && c)
+			kfs_write(c);
+	}
+	PIC_sendEOI(1);
 }
 
 void scroll_up(void) {
@@ -138,10 +208,14 @@ void scroll_down(void) {
     }
 }
 
-void    init_tty_color() {
+void    init_tty() {
     for (int y = 0; y < 10; y++) {
         uint8_t color = colors_map[y];
         s_tty   *temp_tty = &tty_array[y];
+		temp_tty->cursor_row = 0;
+		temp_tty->cursor_col = 0;
+		temp_tty->buffer_lines = 1;
+		temp_tty->viewport_top = 0;
         for (int i = 0; i < VGA_WIDTH; i++) {
             temp_tty->history_buffer[0][i] = (color << 8);
         }
@@ -151,14 +225,16 @@ void    init_tty_color() {
 void main () {
     current_tty = &tty_array[0];
     selected_color = colors_map[0];
-    init_tty_color();
+    init_tty();
     color_screen();
-    PIC_remap();
+	outb(0x3D4, 0x0A); // Select low cursor shape register
+	outb(0x3D5, 0x20); // Bits 6-7 unused, bit 5 disables the cursor, bits 0-4 control the cursor shape
+	PIC_remap();
     init_mouse();
     outb(PIC1_DATA, 0xF9);  // 1111 1001 - Enable IRQ1 and IRQ2
     outb(PIC2_DATA, 0xEF);  // 1110 1111 - Enable IRQ12
     __asm__ __volatile__("sti");
-    while (1) {
+	update_display();
+    while (1)
         __asm__ __volatile__("hlt");
-    }
 }
