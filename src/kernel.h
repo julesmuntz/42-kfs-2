@@ -40,7 +40,6 @@ static inline void io_wait(void) {
 # define VIDEO_MEMORY ((volatile uint16_t*) 0xB8000)
 # define VGA_WIDTH 80
 # define VGA_HEIGHT 25
-# define DEFAULT_ATTR 0x07 //White on black
 # define BUFFER_HEIGHT 200  // Support up to 200 lines in buffer
 
 typedef struct t_tty {
@@ -62,6 +61,11 @@ static char     scancode_to_ascii[128] = {
     0,  '\\','z','x','c','v','b','n','m',',','.','/', 0,
     '*', 0,  ' ', 0,
 };
+
+static uint8_t colors_map[10] = {
+    0x07, 0x1F, 0x1E, 0x02, 0x05, 0x0C, 0x0E, 0x0F, 0xF4, 0x09
+};
+static uint8_t selected_color;
 
 #endif
 

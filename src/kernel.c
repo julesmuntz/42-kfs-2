@@ -30,13 +30,13 @@ void    PIC_sendEOI(uint8_t irq) {
     outb(PIC1_COMMAND, PIC_EOI);
 }
 
-void    switch_tty(uint8_t selected_tty) {
-    if (selected_tty > 9)
-        return;
-    uint16_t bytes = sizeof(current_tty->video_buffer);
-    kfs_memmove(current_tty->video_buffer, (const void*)VIDEO_MEMORY, bytes);
-    current_tty = &tty_array[selected_tty];
-    kfs_memmove((void*)VIDEO_MEMORY, current_tty->video_buffer, bytes);
+static void    color_screen() {
+    for (uint16_t y = 0; y < VGA_HEIGHT; y++) {
+        for (uint16_t x = 0; x < VGA_WIDTH; x++) {
+            current_tty->video_buffer[y][x] = (selected_color << 8); 
+        }
+    }
+    kfs_memmove((void*)VIDEO_MEMORY, current_tty->video_buffer, sizeof(current_tty->video_buffer));
 }
 
 static void	update_display(void)
@@ -50,6 +50,18 @@ static void	update_display(void)
 	}
 }
 
+static void    switch_tty(uint8_t selected_tty) {
+    if (selected_tty > 9)
+        return;
+    uint16_t bytes = sizeof(current_tty->video_buffer);
+    kfs_memmove(current_tty->video_buffer, (const void*)VIDEO_MEMORY, bytes);
+    current_tty = &tty_array[selected_tty];
+    selected_color = colors_map[selected_tty];
+    color_screen();
+    kfs_memmove((void*)VIDEO_MEMORY, current_tty->video_buffer, bytes);
+    update_display();
+}
+
 static void	shift_lines(void)
 {
 	kfs_memmove(current_tty->history_buffer[0], current_tty->history_buffer[1], sizeof(uint16_t) * VGA_WIDTH
@@ -57,7 +69,9 @@ static void	shift_lines(void)
 	current_tty->cursor_row = BUFFER_HEIGHT - 1;
 	current_tty->buffer_lines = BUFFER_HEIGHT;
 	current_tty->viewport_top = current_tty->buffer_lines - VGA_HEIGHT;
-	kfs_memset(current_tty->history_buffer[current_tty->cursor_row], 0, sizeof(uint16_t) * VGA_WIDTH);
+    for (int i = 0; i < VGA_WIDTH; i++)
+        current_tty->history_buffer[current_tty->cursor_row][i] = (selected_color << 8);
+
 }
 
 int	kfs_write(char c)
@@ -68,22 +82,23 @@ int	kfs_write(char c)
 	{
         current_tty->cursor_row++;
 		current_tty->cursor_col = 0;
-		if (current_tty->cursor_row < BUFFER_HEIGHT)
-			kfs_memset(current_tty->history_buffer[current_tty->cursor_row], 0, sizeof(uint16_t) * VGA_WIDTH);
+		if (current_tty->cursor_row < BUFFER_HEIGHT) {
+            for (int i = 0; i < VGA_WIDTH; i++)
+                current_tty->history_buffer[current_tty->cursor_row][i] = (selected_color << 8);
+        }
 		else
 			shift_lines();
 	}
 	if (current_tty->buffer_lines <= current_tty->cursor_row)
 		current_tty->buffer_lines = current_tty->cursor_row + 1;
 	if (c != '\n')
-		current_tty->history_buffer[current_tty->cursor_row][current_tty->cursor_col++] = (DEFAULT_ATTR << 8) | c;
+		current_tty->history_buffer[current_tty->cursor_row][current_tty->cursor_col++] = (selected_color << 8) | c;
 	if (current_tty->buffer_lines > VGA_HEIGHT
 			&& current_tty->viewport_top <= current_tty->buffer_lines - VGA_HEIGHT - 1)
 		current_tty->viewport_top = current_tty->buffer_lines - VGA_HEIGHT;
 	update_display();
 	return (1);
 }
-
 
 void    interrupt_handler(void) {
     uint8_t         scancode = inb(0x60);
@@ -123,8 +138,21 @@ void scroll_down(void) {
     }
 }
 
+void    init_tty_color() {
+    for (int y = 0; y < 10; y++) {
+        uint8_t color = colors_map[y];
+        s_tty   *temp_tty = &tty_array[y];
+        for (int i = 0; i < VGA_WIDTH; i++) {
+            temp_tty->history_buffer[0][i] = (color << 8);
+        }
+    }
+}
+
 void main () {
     current_tty = &tty_array[0];
+    selected_color = colors_map[0];
+    init_tty_color();
+    color_screen();
     PIC_remap();
     init_mouse();
     outb(PIC1_DATA, 0xF9);  // 1111 1001 - Enable IRQ1 and IRQ2
