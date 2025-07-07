@@ -37,7 +37,7 @@ CPU_SPEED_RAW = $(shell awk -F': ' '/^cpu MHz/ {print $$2 * 1000; exit }' /proc/
 
 CPU_SPEED = $(shell printf "%.0fUL" $(CPU_SPEED_RAW))
 
-C_FLAGS = -Wall -Werror -Wextra -g3 -DCPU_MHZ=$(CPU_SPEED) -iwithprefix include -ffreestanding -fno-pic -m32 -nostdlib -nostdinc -fno-stack-protector -c
+C_FLAGS = -Wall -Werror -Wextra -g3 -DCPU_MHZ=$(CPU_SPEED) -iwithprefix include -ffreestanding -fno-pic -m32 -nostdlib -nostdinc -nodefaultlibs -fno-stack-protector -fno-builtin -c
 
 LD = ld
 

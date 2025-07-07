@@ -135,7 +135,7 @@ static uint16_t	find_last_char_in_line(uint16_t row)
 
 void    keyboard_interrupt_handler(void) {
     uint8_t         scancode = inb(0x60);
-    static int8_t   ctrl_key_pressed = FALSE;
+    static uint8_t   ctrl_key_pressed = FALSE;
 	char			c;
 	uint16_t		last_char;
 
