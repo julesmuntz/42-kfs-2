@@ -72,4 +72,4 @@ jobs:
         - name: Rename to latest
           run: |
             cd ~/kfs-artifacts/${{ github.ref_name }}
-            mv *.iso ${{ github.sha}}.iso
+            mv kfs.iso ${{ github.sha}}.iso
