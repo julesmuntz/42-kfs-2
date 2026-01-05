@@ -49,3 +49,27 @@ jobs:
 
       - name: Build the OS image
         run: make
+
+      - name: Upload ISO as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kfs-iso-${{ github.ref_name }}
+          path: kfs.iso
+
+  deploy-to-droplet:
+      needs: build
+      runs-on: linux
+      steps:
+        - name: Create branch directory
+          run: mkdir -p ~/kfs-artifacts/${{ github.ref_name }}
+
+        - name: Download ISO artifact
+          uses: actions/download-artifact@v4
+          with:
+            name: kfs-iso-${{ github.red_name }}
+            path: ~/kfs-artifacts/${{ github.ref_name }}/
+        
+        - name: Rename to latest
+          run: |
+            cd ~/kfs-artifacts/${{ github.ref_name }}
+            mv *.iso ${{ github.sha}}.iso
