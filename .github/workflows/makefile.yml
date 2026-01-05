@@ -66,7 +66,7 @@ jobs:
         - name: Download ISO artifact
           uses: actions/download-artifact@v4
           with:
-            name: kfs-iso-${{ github.red_name }}
+            name: kfs-iso-${{ github.ref_name }}
             path: ~/kfs-artifacts/${{ github.ref_name }}/
         
         - name: Rename to latest
