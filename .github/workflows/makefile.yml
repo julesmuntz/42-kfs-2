@@ -57,7 +57,7 @@ jobs:
           path: kfs.iso
 
   deploy-to-droplet:
-      needs: build
+      needs: build-and-test
       runs-on: linux
       steps:
         - name: Create branch directory
