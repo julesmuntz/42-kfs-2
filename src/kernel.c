@@ -230,6 +230,8 @@ void    main () {
     outb(PIC2_DATA, 0xEF);  // 1110 1111 - Enable IRQ12
     __asm__ __volatile__("sti");
 	update_display();
+//    printk("Hello World!\n");
+//    printk("This is a format test: %d!\n", 42);
     while (1) {
     }
 }

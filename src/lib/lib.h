@@ -16,7 +16,15 @@ typedef unsigned char uint8_t;
 typedef unsigned short uint16_t;
 typedef unsigned long long uint64_t;
 
-//int		kfs_printf(const char *format, ...);
+
+typedef __builtin_va_list va_list;
+
+#define va_start(ap, last) __builtin_va_start(ap, last)
+#define va_arg(ap, type)   __builtin_va_arg(ap, type)
+#define va_end(ap)         __builtin_va_end(ap)
+#define va_copy(dest, src) __builtin_va_copy(dest, src)
+
+int		printk(const char *format, ...);
 
 int		kfs_strcmp(const char *s1, const char *s2);
 size_t	kfs_strlen(const char *s);

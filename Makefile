@@ -22,7 +22,7 @@ NASM = nasm
 NASM_FLAGS = -f elf
 
 C_SRC = src/kernel.c \
-		src/lib/kfs_printf.c \
+		src/lib/printk.c \
 		src/lib/kfs_str.c \
 		src/lib/kfs_mem.c \
 		src/lib/kfs_ctype.c \
