@@ -2,6 +2,7 @@
 # define KERNEL_H
 # include "lib/lib.h"
 # include "mouse/mouse.h"
+# include "shell/shell.h"
 
 //PIC definition
 # define PIC1		        0x20		/* IO base address for master PIC */
@@ -49,22 +50,19 @@ typedef struct t_tty {
     uint16_t cursor_col;
     uint16_t buffer_lines;
     uint16_t viewport_top;
+    uint8_t  shell_initialized;
 } s_tty;
 
-static s_tty    tty_array[10];
-static s_tty    *current_tty;
-static char     scancode_to_ascii[128] = {
-    0,  27, '1','2','3','4','5','6','7','8','9','0','-','=','\b',
-   '\t','q','w','e','r','t','y','u','i','o','p','[',']','\n',
-    0,  'a','s','d','f','g','h','j','k','l',';','\'','`',
-    0,  '\\','z','x','c','v','b','n','m',',','.','/', 0,
-    '*', 0,  ' ', 0,
-};
+extern s_tty    tty_array[10];
+extern s_tty    *current_tty;
+extern char     scancode_to_ascii[128];
+extern uint8_t  colors_map[10];
+extern uint8_t  selected_color;
+extern uint8_t  display_deferred;
 
-static uint8_t colors_map[10] = {
-    0x07, 0x1F, 0x1E, 0x02, 0x05, 0x0C, 0x0E, 0x0F, 0xF4, 0x09
-};
-static uint8_t selected_color;
+void    update_display(void);
+int     kfs_write(char c);
+uint16_t find_last_char_in_line(uint16_t row);
 
 #endif
 

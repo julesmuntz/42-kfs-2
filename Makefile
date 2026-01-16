@@ -27,7 +27,8 @@ C_SRC = src/kernel.c \
 		src/lib/kfs_mem.c \
 		src/lib/kfs_ctype.c \
 		src/lib/kfs_time.c \
-		src/mouse/mouse.c
+		src/mouse/mouse.c \
+		src/shell/shell.c
 
 C_OBJ = $(patsubst src/%.c,$(OUT_DIR)/%.o,$(C_SRC))
 

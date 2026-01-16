@@ -40,7 +40,7 @@ int	printk(const char *format, ...)
 {
 	va_list		args;
 	int			chars_written;
-	const char	*str = va_arg(args, const char *);
+	const char	*str;
 
 	va_start(args, format);
 	chars_written = 0;
@@ -71,6 +71,7 @@ int	printk(const char *format, ...)
 				break ;
 			case 's':
 			{
+				str = va_arg(args, const char *);
 				while (*str)
 				{
 					kfs_write(*str++);

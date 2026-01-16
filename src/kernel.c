@@ -1,5 +1,20 @@
 #include "kernel.h"
 
+s_tty    tty_array[10];
+s_tty    *current_tty;
+char     scancode_to_ascii[128] = {
+    0,  27, '1','2','3','4','5','6','7','8','9','0','-','=','\b',
+   '\t','q','w','e','r','t','y','u','i','o','p','[',']','\n',
+    0,  'a','s','d','f','g','h','j','k','l',';','\'','`',
+    0,  '\\','z','x','c','v','b','n','m',',','.','/', 0,
+    '*', 0,  ' ', 0,
+};
+uint8_t  colors_map[10] = {
+    0x07, 0x1F, 0x1E, 0x02, 0x05, 0x0C, 0x0E, 0x0F, 0xF4, 0x09
+};
+uint8_t  selected_color;
+uint8_t  display_deferred = 0;
+
 void    PIC_remap() {
 	outb(PIC1_COMMAND, ICW1_INIT | ICW1_ICW4);  // starts the initialization sequence (in cascade mode)
 	io_wait();
@@ -39,13 +54,16 @@ static void color_screen() {
     kfs_memmove((void*)VIDEO_MEMORY, current_tty->video_buffer, sizeof(current_tty->video_buffer));
 }
 
-static void update_display(void)
+void update_display(void)
 {
 	int			buffer_row;
 	uint16_t	char_at_cursor;
 	uint8_t		character;
 	uint8_t		attr;
 	uint8_t		new_attr;
+
+	if (display_deferred)
+		return;
 
 	for (int row = 0; row < VGA_HEIGHT; row++)
 	{
@@ -72,6 +90,12 @@ static void update_display(void)
 					+ current_tty->cursor_col] = (new_attr << 8) | character;
 			}
 		}
+		else
+		{
+			// Clear rows beyond buffer content to remove visual remnants
+			for (int col = 0; col < VGA_WIDTH; col++)
+				VIDEO_MEMORY[row * VGA_WIDTH + col] = (selected_color << 8);
+		}
 	}
 }
 
@@ -84,6 +108,10 @@ static void switch_tty(uint8_t selected_tty) {
     selected_color = colors_map[selected_tty];
     color_screen();
     kfs_memmove((void*)VIDEO_MEMORY, current_tty->video_buffer, bytes);
+    if (!current_tty->shell_initialized) {
+        shell_init();
+        current_tty->shell_initialized = 1;
+    }
     update_display();
 }
 
@@ -99,25 +127,67 @@ static void shift_lines(void)
 
 }
 
+uint16_t	find_last_char_in_line(uint16_t row)
+{
+	for (int col = VGA_WIDTH - 1; col >= 0; col--)
+		if ((current_tty->history_buffer[row][col] & 0xFF) != 0)
+			return (col);
+	return (0);
+}
+
 int kfs_write(char c)
 {
+	if (c == '\b')
+	{
+		if (current_tty->cursor_col > 0)
+		{
+			current_tty->cursor_col--;
+			current_tty->history_buffer[current_tty->cursor_row][current_tty->cursor_col] = (selected_color << 8);
+		}
+		else if (current_tty->cursor_row > 0)
+		{
+			current_tty->cursor_row--;
+			current_tty->cursor_col = find_last_char_in_line(current_tty->cursor_row);
+			current_tty->history_buffer[current_tty->cursor_row][current_tty->cursor_col] = (selected_color << 8);
+		}
+		update_display();
+		return (1);
+	}
 	if (current_tty->cursor_row >= BUFFER_HEIGHT)
 		shift_lines();
-	if (c == '\n' || current_tty->cursor_col >= VGA_WIDTH)
+	if (c == '\n')
 	{
-        current_tty->cursor_row++;
+		current_tty->cursor_row++;
 		current_tty->cursor_col = 0;
 		if (current_tty->cursor_row < BUFFER_HEIGHT) {
-            for (int i = 0; i < VGA_WIDTH; i++)
-                current_tty->history_buffer[current_tty->cursor_row][i] = (selected_color << 8);
-        }
+			for (int i = 0; i < VGA_WIDTH; i++)
+				current_tty->history_buffer[current_tty->cursor_row][i] = (selected_color << 8);
+		}
 		else
 			shift_lines();
 	}
+	else
+	{
+		// Write character at current position
+		current_tty->history_buffer[current_tty->cursor_row][current_tty->cursor_col] = (selected_color << 8) | c;
+		current_tty->cursor_col++;
+		
+		// Immediately wrap if we hit the end of the line
+		if (current_tty->cursor_col >= VGA_WIDTH)
+		{
+			current_tty->cursor_row++;
+			current_tty->cursor_col = 0;
+			if (current_tty->cursor_row >= BUFFER_HEIGHT)
+				shift_lines();
+			// Only clear the line if it's a NEW line (no content yet)
+			else if (current_tty->cursor_row >= current_tty->buffer_lines) {
+				for (int i = 0; i < VGA_WIDTH; i++)
+					current_tty->history_buffer[current_tty->cursor_row][i] = (selected_color << 8);
+			}
+		}
+	}
 	if (current_tty->buffer_lines <= current_tty->cursor_row)
 		current_tty->buffer_lines = current_tty->cursor_row + 1;
-	if (c != '\n')
-		current_tty->history_buffer[current_tty->cursor_row][current_tty->cursor_col++] = (selected_color << 8) | c;
 	if (current_tty->buffer_lines > VGA_HEIGHT
 			&& current_tty->viewport_top <= current_tty->buffer_lines - VGA_HEIGHT - 1)
 		current_tty->viewport_top = current_tty->buffer_lines - VGA_HEIGHT;
@@ -125,13 +195,6 @@ int kfs_write(char c)
 	return (1);
 }
 
-static uint16_t	find_last_char_in_line(uint16_t row)
-{
-	for (int col = VGA_WIDTH - 1; col >= 0; col--)
-		if ((current_tty->history_buffer[row][col] & 0xFF) != 0)
-			return (col);
-	return (0);
-}
 
 void    keyboard_interrupt_handler(void) {
     uint8_t         scancode = inb(0x60);
@@ -148,32 +211,61 @@ void    keyboard_interrupt_handler(void) {
 	}
 	if (scancode == 0x4B)
 	{
-        if (current_tty->cursor_col > 0)
-            current_tty->cursor_col--;
-        else if (current_tty->cursor_col == 0
-            && current_tty->cursor_row > 0)
-        {
-            current_tty->cursor_row--;
-            current_tty->cursor_col = find_last_char_in_line(current_tty->cursor_row);
-        }
+		// Left arrow - check if we're at prompt boundary
+		if (shell_cursor_at_prompt_start()) {
+			// Already at prompt start, don't move
+		}
+		else if (current_tty->cursor_col > shell_get_min_col()) {
+			// Can move left within the line
+			current_tty->cursor_col--;
+			shell_move_cursor(-1);  // Sync shell cursor
+		}
+		else if (current_tty->cursor_col == 0 && current_tty->cursor_row > prompt_row) {
+			// At start of wrapped line, move to last char of previous line (col 79 if full)
+			current_tty->cursor_row--;
+			current_tty->cursor_col = VGA_WIDTH - 1;  // Position at last column
+			shell_move_cursor(-1);  // Sync shell cursor
+		}
 		update_display();
 	}
 	else if (scancode == 0x4D)
 	{
+		// Right arrow
 		last_char = find_last_char_in_line(current_tty->cursor_row);
-		if (current_tty->cursor_col == last_char
-			&& current_tty->history_buffer[current_tty->cursor_row][current_tty->cursor_col] != 0)
+		int has_char_at_last = (current_tty->history_buffer[current_tty->cursor_row][last_char] & 0xFF) != 0;
+		int line_is_full = (current_tty->history_buffer[current_tty->cursor_row][VGA_WIDTH - 1] & 0xFF) != 0;
+		
+		if (current_tty->cursor_col < last_char) {
+			// Not at end of content, just move right
 			current_tty->cursor_col++;
-		if (current_tty->cursor_col < last_char
-			&& current_tty->cursor_row < current_tty->buffer_lines)
-			current_tty->cursor_col++;
-		else if (current_tty->cursor_col >= last_char
-			&& current_tty->cursor_row < current_tty->buffer_lines - 1)
-		{
-			current_tty->cursor_col = 0;
-			current_tty->cursor_row++;
+			shell_move_cursor(+1);  // Sync shell cursor
+		}
+		else if (current_tty->cursor_col == last_char && has_char_at_last) {
+			// At last char position with content
+			if (line_is_full) {
+				// Line is full - wrap to next line (create if needed)
+				current_tty->cursor_row++;
+				current_tty->cursor_col = 0;
+				shell_move_cursor(+1);  // Sync shell cursor
+				// Create new line if needed
+				if (current_tty->cursor_row >= current_tty->buffer_lines) {
+					current_tty->buffer_lines = current_tty->cursor_row + 1;
+					for (int i = 0; i < VGA_WIDTH; i++)
+						current_tty->history_buffer[current_tty->cursor_row][i] = (selected_color << 8);
+				}
+			}
+			else {
+				// Line not full, allow moving one position past last char
+				current_tty->cursor_col++;
+				shell_move_cursor(+1);  // Sync shell cursor
+			}
 		}
 		update_display();
+	}
+	else if (scancode == 0x53)
+	{
+		// Delete key - delete character at cursor
+		shell_handle_delete();
 	}
 	else if (scancode < 128)
 	{
@@ -183,10 +275,11 @@ void    keyboard_interrupt_handler(void) {
 			ctrl_key_pressed = TRUE;
 		}
 		else if (ctrl_key_pressed == FALSE && c)
-			kfs_write(c);
+			shell_input_char(c);
 	}
 	PIC_sendEOI(1);
 }
+
 
 void    scroll_up(void) {
     if (current_tty->viewport_top > 0) {
@@ -211,6 +304,7 @@ void    init_tty() {
 		temp_tty->cursor_col = 0;
 		temp_tty->buffer_lines = 1;
 		temp_tty->viewport_top = 0;
+		temp_tty->shell_initialized = 0;
         for (int i = 0; i < VGA_WIDTH; i++) {
             temp_tty->history_buffer[0][i] = (color << 8);
         }
@@ -232,6 +326,9 @@ void    main () {
 	update_display();
 //    printk("Hello World!\n");
 //    printk("This is a format test: %d!\n", 42);
+    shell_init();
+    current_tty->shell_initialized = 1;
     while (1) {
+        shell_loop();
     }
 }
