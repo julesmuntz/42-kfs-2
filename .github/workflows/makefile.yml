@@ -61,7 +61,12 @@ jobs:
       runs-on: linux
       steps:
         - name: Create branch directory
-          run: mkdir -p ~/kfs-artifacts/${{ github.ref_name }}
+          run: mkdir -p ~/kfs-artifacts/${{ github.ref_name }} && mkdir -p ~/kfs-artifacts/${{ github.ref_name }}/${{ github.ref_name }}_OLD
+
+        - name: Archive old iso files
+          run: |
+            cd ~/kfs-artifacts/${{ github.ref_name }}
+            mv *.iso ${{ github.ref_name }}_OLD
 
         - name: Download ISO artifact
           uses: actions/download-artifact@v4
