@@ -2,13 +2,20 @@ global  _start
 global  isr_wrapper
 global  outb
 global  inb
+global  get_esp
+global  get_ebp
 
 extern main
 extern keyboard_interrupt_handler
 extern mouse_interrupt_handler
 
-%define CODESEG         0x08
-%define DATASEG         0x10
+%define KERNEL_CODE_SEG     0x08
+%define KERNEL_DATA_SEG     0x10
+%define KERNEL_STACK_SEG    0x18
+%define USER_CODE_SEG       0x20
+%define USER_DATA_SEG       0x28
+%define USER_STACK_SEG      0x30
+
 %define IRQ1_VECTOR     0x21
 %define IRQ12_VECTOR    0x2C
 
@@ -35,21 +42,54 @@ gdt_start:
 gdt_null:
     dq  0 ; Null descriptor
 
-gdt_code: ;Entry 1
+gdt_kernel_code: ;Entry 1
     dw  0xffff ; Limit 
-    dw  0 ; Base 16 bits + 8 = 24
-    db  0
+    dw  0x00 ; Base 16 bits + 8 = 24
+    db  0x00 
     db  10011010b ; pres, priv, type, Type Flags
-    db  11001111b ; Other + liomit (last four bits)
+    db  11001111b ; Other + limit (last four bits)
     db  0x00 ; Base (high 8 bits)
 
-gdt_data:
+gdt_kernel_data:
     dw  0xffff
-    dw  0x0000
+    dw  0x00
     db  0x00
     db  10010010b 
     db  11001111b
     db  0x00
+
+gdt_kernel_stack:
+    dw  0xffff
+    dw  0x00
+    db  0x00
+    db  10010110b 
+    db  11001111b
+    db  0x00
+
+gdt_user_code:
+    dw  0xffff
+    dw  0x00
+    db  0x00
+    db  11111010b 
+    db  11001111b
+    db  0x00
+
+gdt_user_data:
+    dw  0xffff
+    dw  0x00
+    db  0x00
+    db  11110010b 
+    db  11001111b
+    db  0x00
+
+gdt_user_stack:
+    dw  0xffff
+    dw  0x00
+    db  0x00
+    db  11110110b 
+    db  11001111b
+    db  0x00
+
 gdt_end:
 
 gdt_descriptor:
@@ -66,7 +106,7 @@ keyboard_isr_wrapper:
     push    fs
     push    gs
 
-    mov     ax, DATASEG
+    mov     ax, KERNEL_DATA_SEG
     mov     ds, ax
     mov     es, ax
     mov     fs, ax
@@ -88,7 +128,7 @@ mouse_isr_wrapper:
     push    fs
     push    gs
 
-    mov     ax, DATASEG
+    mov     ax, KERNEL_DATA_SEG
     mov     ds, ax
     mov     es, ax
     mov     fs, ax
@@ -114,13 +154,13 @@ _start:
 
     or  eax, 1
     mov cr0, eax
-    jmp CODESEG:setup_segments
+    jmp KERNEL_CODE_SEG:setup_segments
 
 already_in_protected_mode:
-    jmp CODESEG:setup_segments
+    jmp KERNEL_CODE_SEG:setup_segments
 
 setup_segments:
-    mov     ax, DATASEG
+    mov     ax, KERNEL_DATA_SEG
     mov     ds, ax
     mov     es, ax
     mov     fs, ax
@@ -155,7 +195,7 @@ init_idt:
     add         edi, ecx
 
     mov         word [edi + Idt32.offset_1], ax
-    mov         word [edi + Idt32.selector], CODESEG
+    mov         word [edi + Idt32.selector], KERNEL_CODE_SEG
     mov         byte [edi + Idt32.zero], 0
     mov         byte [edi + Idt32.type_attribute], 0x8E
     shr         eax, 16
@@ -169,7 +209,7 @@ init_idt:
     add         edi, ecx
 
     mov         word [edi + Idt32.offset_1], ax
-    mov         word [edi + Idt32.selector], CODESEG
+    mov         word [edi + Idt32.selector], KERNEL_CODE_SEG
     mov         byte [edi + Idt32.zero], 0
     mov         byte [edi + Idt32.type_attribute], 0x8E
     shr         eax, 16
@@ -195,3 +235,10 @@ inb:
     pop     ebp
     ret
 
+get_esp:
+    mov     eax, esp
+    ret
+
+get_ebp:
+    mov     eax, ebp
+    ret

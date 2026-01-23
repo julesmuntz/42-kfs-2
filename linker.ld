@@ -1,8 +1,12 @@
 ENTRY(_start)
 
 SECTIONS {
-    . = 1M;
+    . = 0x00000800;
+    .gdt : {
+        *(.gdt)
+    }
 
+    . = 1M;
     .boot :
     {
         KEEP(*(.multiboot_header*))

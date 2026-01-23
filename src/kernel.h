@@ -30,8 +30,18 @@
  
 # define PIC_EOI            0x20
 
-void    outb(uint16_t port, uint8_t value);
-uint8_t inb(uint16_t port);
+//GDT
+#define KERNEL_CODE_SEG     0x08
+#define KERNEL_DATA_SEG     0x10
+#define KERNEL_STACK_SEG    0x18
+#define USER_CODE_SEG       0x20
+#define USER_DATA_SEG       0x28
+#define USER_STACK_SEG      0x30
+
+void            outb(uint16_t port, uint8_t value);
+uint8_t         inb(uint16_t port);
+uint32_t        get_esp(void);
+uint32_t        get_ebp(void);
 
 static inline void io_wait(void) {
     outb(0x80, 0);
